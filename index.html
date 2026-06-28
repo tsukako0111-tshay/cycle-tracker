@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1a0a2e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="周期トラッカー">
+<title>🌙 周期トラッカー</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{
+    min-height:100vh;min-height:100dvh;
+    background:linear-gradient(135deg,#1a0a2e 0%,#2d1b4e 40%,#1a0a2e 100%);
+    font-family:'Hiragino Kaku Gothic ProN','Hiragino Sans',sans-serif;
+    color:#f0e6ff;
+    padding-bottom:env(safe-area-inset-bottom);
+    overscroll-behavior:none;
+  }
+  button{font-family:inherit;cursor:pointer;transition:opacity 0.15s,transform 0.1s}
+  button:active{opacity:0.75;transform:scale(0.97)}
+  textarea{font-family:inherit}
+
+  #app{padding-bottom:60px}
+
+  .header{
+    background:linear-gradient(90deg,#4a1b7a,#7c3aed);
+    padding:20px 16px 16px;
+    padding-top:calc(20px + env(safe-area-inset-top));
+    box-shadow:0 4px 20px rgba(124,58,237,0.4);
+  }
+  .header-inner{display:flex;align-items:center;justify-content:space-between}
+  .header h1{font-size:20px;font-weight:700;letter-spacing:0.05em}
+  .header-sub{font-size:12px;color:#c4a8ff;margin-top:3px}
+  .btn-record{
+    background:rgba(255,255,255,0.15);border:none;color:white;
+    border-radius:20px;padding:8px 14px;font-size:13px;font-weight:600;
+  }
+  .btn-record.active{background:#ec4899;box-shadow:0 0 12px #ec4899}
+
+  .nav{display:flex;gap:4px;padding:14px 16px 0}
+  .nav button{
+    flex:1;padding:9px 0;border-radius:12px;border:none;
+    color:#c4a8ff;font-weight:600;font-size:13px;
+    background:rgba(255,255,255,0.08);
+  }
+  .nav button.active{background:#7c3aed;color:white}
+
+  .view{padding:16px;display:none}
+  .view.active{display:block}
+
+  .month-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .month-nav span{font-size:17px;font-weight:700}
+  .month-nav button{
+    background:rgba(255,255,255,0.1);border:none;color:white;
+    border-radius:8px;width:36px;height:36px;font-size:18px;
+  }
+
+  .weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:3px}
+  .weekdays span{text-align:center;font-size:11px;color:#c4a8ff;padding:4px 0;font-weight:600}
+  .weekdays span:first-child{color:#f87171}
+  .weekdays span:last-child{color:#93c5fd}
+
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+  .cal-cell{
+    aspect-ratio:1;border-radius:10px;border:none;
+    background:rgba(255,255,255,0.06);color:#f0e6ff;
+    font-size:13px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;
+    position:relative;
+  }
+  .cal-cell.period{background:linear-gradient(135deg,#be185d,#ec4899);color:white}
+  .cal-cell.predicted{background:rgba(236,72,153,0.18)}
+  .cal-cell.today{border:2px solid #a78bfa;font-weight:700}
+  .cal-cell .pred-label{font-size:7px;color:#f9a8d4;line-height:1}
+  .cal-cell .log-dot{position:absolute;bottom:2px;right:3px;font-size:7px;color:#a78bfa}
+  .cal-cell.period .log-dot{color:rgba(255,255,255,0.7)}
+
+  .legend{display:flex;gap:16px;margin-top:14px;justify-content:center;flex-wrap:wrap}
+  .legend-item{display:flex;align-items:center;gap:5px;font-size:12px;color:#c4a8ff}
+  .legend-dot{width:12px;height:12px;border-radius:3px}
+
+  .marking-hint{
+    margin-top:12px;background:rgba(236,72,153,0.12);
+    border:1px solid rgba(236,72,153,0.3);border-radius:12px;
+    padding:10px 14px;font-size:12px;color:#f9a8d4;text-align:center;
+  }
+
+  .stats-card{
+    background:linear-gradient(135deg,rgba(124,58,237,0.3),rgba(219,39,119,0.2));
+    border-radius:16px;padding:18px;margin-bottom:12px;
+    border:1px solid rgba(167,139,250,0.2);
+  }
+  .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+  .stat-box{background:rgba(255,255,255,0.05);border-radius:10px;padding:10px 12px}
+  .stat-box .label{font-size:11px;color:#c4a8ff}
+  .stat-box .val{font-size:22px;font-weight:700;color:#e879f9}
+
+  .pred-card{
+    background:linear-gradient(135deg,rgba(219,39,119,0.25),rgba(124,58,237,0.15));
+    border-radius:16px;padding:16px;border:1px solid rgba(236,72,153,0.3);margin-bottom:12px;
+  }
+  .history-card{
+    background:rgba(255,255,255,0.04);border-radius:16px;padding:16px;
+    border:1px solid rgba(167,139,250,0.1);
+  }
+  .history-row{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:13px;
+  }
+  .history-row:last-child{border-bottom:none}
+
+  .empty{text-align:center;padding:40px 20px;color:#c4a8ff}
+  .empty .icon{font-size:40px;margin-bottom:12px}
+
+  /* Modal */
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;
+    display:none;align-items:flex-end;justify-content:center;
+  }
+  .modal-overlay.open{display:flex}
+  .modal{
+    background:linear-gradient(180deg,#2d1b4e,#1a0a2e);
+    border-radius:20px 20px 0 0;padding:20px;
+    width:100%;max-width:480px;max-height:82vh;overflow-y:auto;
+    border:1px solid rgba(167,139,250,0.2);
+    padding-bottom:calc(20px + env(safe-area-inset-bottom));
+  }
+  .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  .modal-header span{font-weight:700;font-size:16px}
+  .modal-close{background:none;border:none;color:#c4a8ff;font-size:22px}
+
+  .log-section{margin-bottom:14px}
+  .log-label{font-size:12px;color:#c4a8ff;margin-bottom:6px}
+  .chip-group{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{
+    padding:6px 12px;border-radius:20px;border:none;font-size:12px;
+    background:rgba(255,255,255,0.08);color:#c4a8ff;
+  }
+  .chip.selected{background:#7c3aed;color:white}
+  .chip.pink.selected{background:#ec4899;color:white}
+
+  textarea.note{
+    width:100%;background:rgba(255,255,255,0.06);
+    border:1px solid rgba(167,139,250,0.2);border-radius:10px;
+    padding:10px;color:white;font-size:13px;resize:none;outline:none;
+  }
+
+  .btn-save{
+    width:100%;padding:13px;border-radius:12px;border:none;
+    background:linear-gradient(90deg,#7c3aed,#ec4899);
+    color:white;font-weight:700;font-size:15px;
+    box-shadow:0 4px 15px rgba(124,58,237,0.4);
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <div class="header-inner">
+      <div>
+        <h1>🌙 周期トラッカー</h1>
+        <div class="header-sub" id="pred-text">記録を追加すると予測が表示されます</div>
+      </div>
+      <button class="btn-record" id="btn-record" onclick="toggleMarking()">🩸 記録</button>
+    </div>
+  </div>
+
+  <div class="nav">
+    <button class="active" onclick="switchView('calendar')">📅 カレンダー</button>
+    <button onclick="switchView('stats')">📊 統計</button>
+  </div>
+
+  <div class="view active" id="view-calendar">
+    <div class="month-nav">
+      <button onclick="changeMonth(-1)">‹</button>
+      <span id="month-label"></span>
+      <button onclick="changeMonth(1)">›</button>
+    </div>
+    <div class="weekdays">
+      <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
+    </div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#ec4899"></div>生理日</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(236,72,153,0.3)"></div>予測</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(167,139,250,0.5)"></div>今日</div>
+    </div>
+    <div class="marking-hint" id="marking-hint" style="display:none">日付をタップして生理日を記録/解除できます</div>
+  </div>
+
+  <div class="view" id="view-stats">
+    <div id="stats-content"></div>
+  </div>
+</div>
+
+<!-- Log Modal -->
+<div class="modal-overlay" id="modal" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <span id="modal-date"></span>
+      <button class="modal-close" onclick="closeModalDirect()">✕</button>
+    </div>
+    <div class="log-section">
+      <div class="log-label">経血量</div>
+      <div class="chip-group" id="flow-chips"></div>
+    </div>
+    <div class="log-section">
+      <div class="log-label">気分</div>
+      <div class="chip-group" id="mood-chips"></div>
+    </div>
+    <div class="log-section">
+      <div class="log-label">症状（複数選択可）</div>
+      <div class="chip-group" id="symptom-chips"></div>
+    </div>
+    <div class="log-section">
+      <div class="log-label">メモ</div>
+      <textarea class="note" id="note-input" rows="3" placeholder="自由にメモを書いてください"></textarea>
+    </div>
+    <button class="btn-save" onclick="saveLog()">保存する</button>
+  </div>
+</div>
+
+<script>
+const FLOWS = ["なし","少ない","普通","多い","非常に多い"];
+const MOODS = ["😊 良い","😐 普通","😔 辛い","😤 イライラ","😴 だるい"];
+const SYMPTOMS = ["頭痛","腹痛","腰痛","むくみ","眠気","イライラ","落ち込み","肌荒れ","食欲増加","胸の張り"];
+
+let data = {periods:[],logs:{}};
+try{ const s=localStorage.getItem("cycle_v2"); if(s) data=JSON.parse(s); }catch(e){}
+
+let marking = false;
+let curYear = new Date().getFullYear();
+let curMonth = new Date().getMonth();
+const today = new Date();
+const todayStr = fmt(today);
+let logDate = "";
+let draft = {};
+
+function save(){ try{localStorage.setItem("cycle_v2",JSON.stringify(data));}catch(e){} }
+function fmt(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+function parseD(s){ const[y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d); }
+function addDays(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
+
+function getPeriodDates(){
+  const s=new Set();
+  data.periods.forEach(p=>{
+    let d=parseD(p.start), e=parseD(p.end);
+    while(d<=e){ s.add(fmt(d)); d=addDays(d,1); }
+  });
+  return s;
+}
+
+function getPrediction(){
+  if(data.periods.length<2) return null;
+  const sorted=[...data.periods].sort((a,b)=>a.start.localeCompare(b.start));
+  const gaps=[];
+  for(let i=1;i<sorted.length;i++) gaps.push((parseD(sorted[i].start)-parseD(sorted[i-1].start))/86400000);
+  const avg=Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length);
+  const last=parseD(sorted[sorted.length-1].start);
+  const ns=addDays(last,avg), ne=addDays(ns,5);
+  return{start:fmt(ns),end:fmt(ne),cycle:avg};
+}
+
+function getPredDates(p){
+  if(!p) return new Set();
+  const s=new Set(); let d=parseD(p.start),e=parseD(p.end);
+  while(d<=e){ s.add(fmt(d)); d=addDays(d,1); }
+  return s;
+}
+
+function toggleMarking(){
+  marking=!marking;
+  document.getElementById("btn-record").className="btn-record"+(marking?" active":"");
+  document.getElementById("btn-record").textContent=marking?"✏️ 記録中":"🩸 記録";
+  document.getElementById("marking-hint").style.display=marking?"block":"none";
+}
+
+function switchView(v){
+  document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));
+  document.querySelectorAll(".nav button").forEach(el=>el.classList.remove("active"));
+  document.getElementById("view-"+v).classList.add("active");
+  event.target.classList.add("active");
+  if(v==="stats") renderStats();
+}
+
+function changeMonth(d){
+  curMonth+=d;
+  if(curMonth<0){curMonth=11;curYear--;}
+  if(curMonth>11){curMonth=0;curYear++;}
+  renderCalendar();
+}
+
+function togglePeriodDay(dateStr){
+  const inP=data.periods.find(p=>dateStr>=p.start&&dateStr<=p.end);
+  if(inP){
+    const idx=data.periods.indexOf(inP);
+    if(dateStr===inP.start&&dateStr===inP.end) data.periods.splice(idx,1);
+    else if(dateStr===inP.start) data.periods[idx]={...inP,start:fmt(addDays(parseD(dateStr),1))};
+    else if(dateStr===inP.end) data.periods[idx]={...inP,end:fmt(addDays(parseD(dateStr),-1))};
+    else{
+      const before={...inP,end:fmt(addDays(parseD(dateStr),-1))};
+      const after={...inP,start:fmt(addDays(parseD(dateStr),1))};
+      data.periods.splice(idx,1,before,after);
+    }
+  } else {
+    const pa=data.periods.find(p=>p.end===fmt(addDays(parseD(dateStr),-1)));
+    const na=data.periods.find(p=>p.start===fmt(addDays(parseD(dateStr),1)));
+    if(pa&&na){ pa.end=na.end; data.periods.splice(data.periods.indexOf(na),1); }
+    else if(pa) pa.end=dateStr;
+    else if(na) na.start=dateStr;
+    else data.periods.push({start:dateStr,end:dateStr});
+  }
+  save(); renderCalendar(); updatePredText();
+}
+
+function openLog(dateStr){
+  logDate=dateStr;
+  draft=JSON.parse(JSON.stringify(data.logs[dateStr]||{flow:"",symptoms:[],mood:"",note:""}));
+  document.getElementById("modal-date").textContent=dateStr.slice(5).replace("-","/")+' の記録';
+  
+  const fc=document.getElementById("flow-chips");
+  fc.innerHTML=FLOWS.map(f=>`<button class="chip${draft.flow===f?" selected":""}" onclick="setFlow('${f}')">${f}</button>`).join("");
+  
+  const mc=document.getElementById("mood-chips");
+  mc.innerHTML=MOODS.map(m=>`<button class="chip${draft.mood===m?" selected":""}" onclick="setMood('${encodeURIComponent(m)}')">${m}</button>`).join("");
+  
+  const sc=document.getElementById("symptom-chips");
+  sc.innerHTML=SYMPTOMS.map(s=>`<button class="chip pink${(draft.symptoms||[]).includes(s)?" selected":""}" onclick="toggleSymptom('${s}')">${s}</button>`).join("");
+  
+  document.getElementById("note-input").value=draft.note||"";
+  document.getElementById("modal").classList.add("open");
+}
+
+function setFlow(f){ draft.flow=f; document.querySelectorAll("#flow-chips .chip").forEach(b=>b.classList.toggle("selected",b.textContent===f)); }
+function setMood(m){ const d=decodeURIComponent(m); draft.mood=d; document.querySelectorAll("#mood-chips .chip").forEach(b=>b.classList.toggle("selected",b.textContent===d)); }
+function toggleSymptom(s){
+  draft.symptoms=draft.symptoms||[];
+  const i=draft.symptoms.indexOf(s);
+  if(i>=0) draft.symptoms.splice(i,1); else draft.symptoms.push(s);
+  document.querySelectorAll("#symptom-chips .chip").forEach(b=>{ if(b.textContent===s) b.classList.toggle("selected"); });
+}
+function saveLog(){
+  data.logs[logDate]={...draft,note:document.getElementById("note-input").value};
+  save(); closeModalDirect(); renderCalendar();
+}
+function closeModal(e){ if(e.target===document.getElementById("modal")) closeModalDirect(); }
+function closeModalDirect(){ document.getElementById("modal").classList.remove("open"); }
+
+function updatePredText(){
+  const p=getPrediction();
+  document.getElementById("pred-text").textContent=p
+    ?`次回予測: ${p.start.slice(5).replace("-","/")}〜 (周期${p.cycle}日)`
+    :"記録を追加すると予測が表示されます";
+}
+
+function renderCalendar(){
+  const periodDates=getPeriodDates();
+  const pred=getPrediction();
+  const predDates=getPredDates(pred);
+  const daysInMonth=new Date(curYear,curMonth+1,0).getDate();
+  const firstDay=new Date(curYear,curMonth,1).getDay();
+  document.getElementById("month-label").textContent=`${curYear}年${curMonth+1}月`;
+  let html="";
+  for(let i=0;i<firstDay;i++) html+="<div></div>";
+  for(let d=1;d<=daysInMonth;d++){
+    const ds=`${curYear}-${String(curMonth+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+    const ip=periodDates.has(ds), ipr=predDates.has(ds)&&!ip, it=ds===todayStr;
+    const log=data.logs[ds];
+    let cls="cal-cell";
+    if(ip) cls+=" period";
+    else if(ipr) cls+=" predicted";
+    if(it) cls+=" today";
+    const predLabel=ipr?`<span class="pred-label">予測</span>`:"";
+    const logDot=log?`<span class="log-dot">${log.mood?log.mood.split(" ")[0]:"●"}</span>`:"";
+    const action=marking?`togglePeriodDay('${ds}')`:`openLog('${ds}')`;
+    html+=`<button class="${cls}" onclick="${action}">${d}${predLabel}${logDot}</button>`;
+  }
+  document.getElementById("cal-grid").innerHTML=html;
+  updatePredText();
+}
+
+function renderStats(){
+  const el=document.getElementById("stats-content");
+  const sorted=[...data.periods].sort((a,b)=>a.start.localeCompare(b.start));
+  if(sorted.length<2){
+    el.innerHTML=`<div class="empty"><div class="icon">🌙</div><div>2回以上記録すると統計が表示されます</div><div style="font-size:12px;margin-top:6px;opacity:0.7">カレンダーで「記録」ボタンから生理日を入力してください</div></div>`;
+    return;
+  }
+  const gaps=[], lens=[];
+  for(let i=1;i<sorted.length;i++) gaps.push((parseD(sorted[i].start)-parseD(sorted[i-1].start))/86400000);
+  sorted.forEach(p=>lens.push((parseD(p.end)-parseD(p.start))/86400000+1));
+  const avgC=Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length);
+  const avgL=Math.round(lens.reduce((a,b)=>a+b,0)/lens.length*10)/10;
+  const pred=getPrediction();
+  el.innerHTML=`
+    <div class="stats-card">
+      <div style="font-size:13px;color:#c4a8ff">📊 周期の統計</div>
+      <div class="stats-grid">
+        <div class="stat-box"><div class="label">平均周期</div><div class="val">${avgC}日</div></div>
+        <div class="stat-box"><div class="label">平均期間</div><div class="val">${avgL}日</div></div>
+        <div class="stat-box"><div class="label">最短周期</div><div class="val">${Math.min(...gaps)}日</div></div>
+        <div class="stat-box"><div class="label">最長周期</div><div class="val">${Math.max(...gaps)}日</div></div>
+      </div>
+    </div>
+    ${pred?`<div class="pred-card">
+      <div style="font-size:13px;color:#f9a8d4;margin-bottom:6px">🔮 次回予測</div>
+      <div style="font-size:16px;font-weight:600">${pred.start} 〜 ${pred.end}</div>
+      <div style="font-size:12px;color:#c4a8ff;margin-top:4px">周期 ${pred.cycle}日 の平均に基づく予測</div>
+    </div>`:""}
+    <div class="history-card">
+      <div style="font-size:13px;color:#c4a8ff;margin-bottom:10px">🩸 記録した周期</div>
+      ${[...sorted].reverse().map(p=>`
+        <div class="history-row">
+          <span>${p.start.slice(0,7).replace("-","年")}月</span>
+          <span style="color:#c4a8ff">${p.start.slice(5).replace("-","/")}〜${p.end.slice(5).replace("-","/")}</span>
+          <span style="color:#e879f9">${(parseD(p.end)-parseD(p.start))/86400000+1}日間</span>
+        </div>`).join("")}
+    </div>`;
+}
+
+// Init
+renderCalendar();
+</script>
+</body>
+</html>
